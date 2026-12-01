@@ -9,6 +9,8 @@
     }
   },
   "rewrites": [
+    { "source": "/sitemap.xml", "destination": "/api/index" },
+    { "source": "/robots.txt", "destination": "/api/index" },
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/john", "destination": "/index.html" },
     { "source": "/john/:path*", "destination": "/index.html" }

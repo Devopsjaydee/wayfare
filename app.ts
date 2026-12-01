@@ -37,6 +37,37 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use('/api', requestTracer, apiRateLimiter);
 
+  const siteUrl = (req: express.Request) => {
+    const fromEnv = process.env.APP_URL?.trim();
+    if (fromEnv && !fromEnv.includes('MY_APP_URL')) return fromEnv.replace(/\/$/, '');
+    const proto = (req.headers['x-forwarded-proto'] as string) || 'https';
+    return `${proto}://${req.headers.host}`;
+  };
+
+  app.get('/sitemap.xml', (req, res) => {
+    const base = siteUrl(req);
+    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${base}/</loc>
+    <lastmod>${new Date().toISOString().slice(0, 10)}</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>`);
+  });
+
+  app.get('/robots.txt', (req, res) => {
+    const base = siteUrl(req);
+    res.type('text/plain').send(`User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /john
+
+Sitemap: ${base}/sitemap.xml
+`);
+  });
+
   // 1. Health & Gateway Metadata
   app.get('/api/health', async (_req, res) => {
     const db = await readDb();
