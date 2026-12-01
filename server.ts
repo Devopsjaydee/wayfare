@@ -12,6 +12,11 @@ import {
   requireAuth,
   toPublicUser,
 } from './server/auth.ts';
+import {
+  checkAdminPassword,
+  issueAdminToken,
+  requireAdmin,
+} from './server/admin.ts';
 import { mutateDb, readDb } from './server/db.ts';
 import { findFlightOfferById, generateSeatMap, searchFlights } from './server/flightEngine.ts';
 import {
@@ -79,25 +84,30 @@ export async function createApp() {
 
   // 3. My Account & Wallet Endpoints
   app.get('/api/account', requireAuth, async (req: AuthenticatedRequest, res) => {
-    const db = await readDb();
-    const user = db.users.find((u) => u.id === req.authUser?.userId);
-    if (!user) {
+    const payload = await mutateDb((db) => {
+      const user = db.users.find((u) => u.id === req.authUser?.userId);
+      if (!user) {
+        return null;
+      }
+
+      user.lastSeenAt = new Date().toISOString();
+
+      return {
+        user: toPublicUser(user),
+        walletTransactions: db.walletTransactions.filter((t) => t.userId === user.id),
+        bookings: db.bookings.filter(
+          (b) => b.userId === user.id || b.passengers.some((p) => p.email.toLowerCase() === user.email)
+        ),
+        priceAlerts: db.priceAlerts.filter((a) => a.userId === user.id),
+      };
+    });
+
+    if (!payload) {
       res.status(404).json({ error: 'Account not found.' });
       return;
     }
 
-    const walletTransactions = db.walletTransactions.filter((t) => t.userId === user.id);
-    const bookings = db.bookings.filter(
-      (b) => b.userId === user.id || b.passengers.some((p) => p.email.toLowerCase() === user.email)
-    );
-    const priceAlerts = db.priceAlerts.filter((a) => a.userId === user.id);
-
-    res.json({
-      user: toPublicUser(user),
-      walletTransactions,
-      bookings,
-      priceAlerts,
-    });
+    res.json(payload);
   });
 
   app.post('/api/wallet/topup', requireAuth, async (req: AuthenticatedRequest, res) => {
@@ -598,6 +608,115 @@ export async function createApp() {
     } catch (err) {
       res.status(400).json({ error: err instanceof Error ? err.message : 'Subscription failed.' });
     }
+  });
+
+  // Admin console (served at /john). Password protected, session issued server-side.
+  app.post('/api/john/login', (req, res) => {
+    const { password = '' } = req.body || {};
+    if (!checkAdminPassword(String(password))) {
+      res.status(401).json({ error: 'Invalid admin password.' });
+      return;
+    }
+    res.json({ token: issueAdminToken() });
+  });
+
+  app.get('/api/john/session', requireAdmin, (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  app.get('/api/john/overview', requireAdmin, async (_req, res) => {
+    const db = await readDb();
+    const users = db.users.map(({ passwordHash: _passwordHash, ...user }) => user);
+    const confirmedStatuses = new Set(['CONFIRMED', 'CHECKED_IN']);
+    const stats = {
+      users: users.length,
+      bookings: db.bookings.length,
+      activeBookings: db.bookings.filter((b) => confirmedStatuses.has(b.status)).length,
+      cancelledBookings: db.bookings.filter((b) => b.status === 'CANCELLED' || b.status === 'REFUNDED').length,
+      grossRevenue: Number(
+        db.bookings
+          .filter((b) => confirmedStatuses.has(b.status))
+          .reduce((sum, b) => sum + b.amountChargedToCard, 0)
+          .toFixed(2),
+      ),
+      walletLiability: Number(
+        users.reduce((sum, u) => sum + u.walletBalance, 0).toFixed(2),
+      ),
+      rewardsIssued: Number(
+        users.reduce((sum, u) => sum + u.totalRewardsEarned, 0).toFixed(2),
+      ),
+      paymentIntents: db.paymentIntents.length,
+      webhooks: db.webhooks.length,
+      newsletterSubscribers: db.newsletterSubscribers.length,
+      reviews: db.reviews.length,
+      priceAlerts: db.priceAlerts.length,
+    };
+    res.json({
+      stats,
+      users,
+      bookings: db.bookings,
+      paymentIntents: db.paymentIntents,
+      webhooks: db.webhooks,
+      newsletterSubscribers: db.newsletterSubscribers,
+      reviews: db.reviews,
+      priceAlerts: db.priceAlerts,
+      walletTransactions: db.walletTransactions,
+      settings: db.settings,
+      integrations: {
+        stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY?.startsWith('sk_')),
+      },
+      generatedAt: new Date().toISOString(),
+    });
+  });
+
+  app.post('/api/john/settings', requireAdmin, async (req, res) => {
+    const gateway = String(req.body?.paymentGateway || '');
+    if (gateway !== 'wayfare_pay' && gateway !== 'stripe') {
+      res.status(400).json({ error: 'Invalid payment gateway.' });
+      return;
+    }
+    const settings = await mutateDb((db) => {
+      db.settings = { paymentGateway: gateway, updatedAt: new Date().toISOString() };
+      return db.settings;
+    });
+    res.json({
+      settings,
+      integrations: {
+        stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY?.startsWith('sk_')),
+      },
+    });
+  });
+
+  app.post('/api/john/bookings/:pnr/cancel', requireAdmin, async (req, res) => {
+    try {
+      const booking = await refundAndCancelBooking(String(req.params.pnr));
+      res.json({ booking });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to cancel booking.' });
+    }
+  });
+
+  app.post('/api/john/bookings/:pnr/checkin', requireAdmin, async (req, res) => {
+    try {
+      const booking = await checkInBooking(String(req.params.pnr));
+      res.json({ booking });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Unable to check in booking.' });
+    }
+  });
+
+  app.delete('/api/john/reviews/:id', requireAdmin, async (req, res) => {
+    const id = String(req.params.id);
+    const removed = await mutateDb((db) => {
+      const before = db.reviews.length;
+      db.reviews = db.reviews.filter((review) => review.id !== id);
+      return before !== db.reviews.length;
+    });
+    if (!removed) {
+      res.status(404).json({ error: 'Review not found.' });
+      return;
+    }
+    res.json({ ok: true });
   });
 
   return app;

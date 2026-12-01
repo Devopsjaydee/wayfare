@@ -5,6 +5,7 @@ import type {
   CustomerReview,
   NewsletterSubscriberRecord,
   PaymentIntentRecord,
+  PlatformSettings,
   PriceAlert,
   UserProfile,
   WalletTransaction,
@@ -25,6 +26,7 @@ interface DatabaseSchema {
   reviews: CustomerReview[];
   priceAlerts: PriceAlert[];
   newsletterSubscribers: NewsletterSubscriberRecord[];
+  settings: PlatformSettings;
 }
 
 const DATA_DIR = process.env.WAYFARE_DATA_DIR
@@ -83,6 +85,10 @@ const DEFAULT_DB: DatabaseSchema = {
   reviews: SEED_REVIEWS,
   priceAlerts: [],
   newsletterSubscribers: [],
+  settings: {
+    paymentGateway: 'wayfare_pay',
+    updatedAt: new Date().toISOString(),
+  },
 };
 
 let writeQueue: Promise<void> = Promise.resolve();
@@ -105,6 +111,15 @@ async function ensureDbFile(): Promise<DatabaseSchema> {
       newsletterSubscribers: Array.isArray(parsed.newsletterSubscribers)
         ? parsed.newsletterSubscribers
         : [],
+      settings:
+        parsed.settings &&
+        (parsed.settings.paymentGateway === 'stripe' ||
+          parsed.settings.paymentGateway === 'wayfare_pay')
+          ? {
+              paymentGateway: parsed.settings.paymentGateway,
+              updatedAt: parsed.settings.updatedAt || new Date().toISOString(),
+            }
+          : { paymentGateway: 'wayfare_pay', updatedAt: new Date().toISOString() },
     };
   } catch {
     await fs.writeFile(DB_FILE, JSON.stringify(DEFAULT_DB, null, 2), 'utf-8');

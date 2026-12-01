@@ -120,6 +120,16 @@ export interface UserProfile {
   walletBalance: number;
   totalRewardsEarned: number;
   createdAt: string;
+  lastLoginAt?: string;
+  lastSeenAt?: string;
+  loginCount?: number;
+}
+
+export type PaymentGateway = 'wayfare_pay' | 'stripe';
+
+export interface PlatformSettings {
+  paymentGateway: PaymentGateway;
+  updatedAt: string;
 }
 
 export interface WalletTransaction {

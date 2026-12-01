@@ -437,10 +437,15 @@ export async function createPaymentIntent(input: {
   const amountChargedToCard = breakdown.amountDueOnCard ?? breakdown.grandTotal;
   const rewardEarned = authUser ? roundCurrency(breakdown.grandTotal * 0.02) : 0;
 
+  const gatewayPreference: 'wayfare_pay' | 'stripe' = db.settings?.paymentGateway ?? 'wayfare_pay';
   let provider: 'wayfare_pay' | 'stripe' = 'wayfare_pay';
   let intentId = `pi_wf_${crypto.randomBytes(10).toString('hex')}`;
 
-  if (amountChargedToCard > 0 && process.env.STRIPE_SECRET_KEY?.startsWith('sk_')) {
+  if (
+    gatewayPreference === 'stripe' &&
+    amountChargedToCard > 0 &&
+    process.env.STRIPE_SECRET_KEY?.startsWith('sk_')
+  ) {
     try {
       const bodyParams = new URLSearchParams({
         amount: String(Math.round(amountChargedToCard * 100)),

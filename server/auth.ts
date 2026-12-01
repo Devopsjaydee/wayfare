@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import type { UserProfile } from '../shared/types.ts';
-import { mutateDb, readDb, type StoredUser } from './db.ts';
+import { mutateDb, type StoredUser } from './db.ts';
 
 const SESSION_SECRET =
   process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
@@ -78,6 +78,9 @@ export function toPublicUser(user: StoredUser): UserProfile {
     walletBalance: user.walletBalance,
     totalRewardsEarned: user.totalRewardsEarned,
     createdAt: user.createdAt,
+    lastLoginAt: user.lastLoginAt,
+    lastSeenAt: user.lastSeenAt,
+    loginCount: user.loginCount,
   };
 }
 
@@ -135,6 +138,7 @@ export async function registerUser(input: {
       throw new Error('An account with this email already exists. Please sign in.');
     }
 
+    const now = new Date().toISOString();
     const user: StoredUser = {
       id: `usr_${crypto.randomBytes(8).toString('hex')}`,
       fullName,
@@ -143,7 +147,10 @@ export async function registerUser(input: {
       walletBalance: 0,
       totalRewardsEarned: 0,
       passwordHash: hashPassword(password),
-      createdAt: new Date().toISOString(),
+      createdAt: now,
+      lastLoginAt: now,
+      lastSeenAt: now,
+      loginCount: 1,
     };
 
     draft.users.push(user);
@@ -157,13 +164,20 @@ export async function loginUser(input: {
   password: string;
 }): Promise<{ token: string; user: UserProfile }> {
   const email = input.email.trim().toLowerCase();
-  const db = await readDb();
-  const user = db.users.find((u) => u.email === email);
 
-  if (!user || !verifyPassword(input.password, user.passwordHash)) {
-    throw new Error('Invalid email or password.');
-  }
+  return mutateDb((draft) => {
+    const user = draft.users.find((u) => u.email === email);
 
-  const token = issueAuthToken(user.id, user.email);
-  return { token, user: toPublicUser(user) };
+    if (!user || !verifyPassword(input.password, user.passwordHash)) {
+      throw new Error('Invalid email or password.');
+    }
+
+    const now = new Date().toISOString();
+    user.lastLoginAt = now;
+    user.lastSeenAt = now;
+    user.loginCount = (user.loginCount || 0) + 1;
+
+    const token = issueAuthToken(user.id, user.email);
+    return { token, user: toPublicUser(user) };
+  });
 }

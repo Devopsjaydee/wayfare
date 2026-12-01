@@ -7,5 +7,9 @@
     "api/**/*.ts": {
       "maxDuration": 30
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/john", "destination": "/index.html" },
+    { "source": "/john/:path*", "destination": "/index.html" }
+  ]
 }
