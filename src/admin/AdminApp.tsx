@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { AdminDashboard } from './AdminDashboard.tsx';
 
 const TOKEN_KEY = 'wayfare_admin_token';
@@ -41,7 +42,12 @@ export default function AdminApp() {
   };
 
   if (token) {
-    return <AdminDashboard token={token} onLogout={logout} />;
+    return (
+      <>
+        <AdminDashboard token={token} onLogout={logout} />
+        <Analytics />
+      </>
+    );
   }
 
   return (
@@ -97,6 +103,7 @@ export default function AdminApp() {
           Protected area · unauthorized access is prohibited
         </p>
       </div>
+      <Analytics />
     </div>
   );
 }

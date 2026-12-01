@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
+import { Analytics } from '@vercel/analytics/react';
 import type { BookingRecord, FareOption, FlightOffer, UserProfile } from '../shared/types.ts';
 import { AuthModal } from './components/AuthModal.tsx';
 import { BookingConfirmation } from './components/BookingConfirmation.tsx';
@@ -407,6 +408,7 @@ export default function App() {
           </div>
         </div>
       </footer>
+      <Analytics />
     </div>
   );
 }
