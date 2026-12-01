@@ -135,9 +135,9 @@ export default function App() {
       }
 
       const res = await fetch(`/api/flights/search?${params.toString()}`);
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || 'Flight search failed.');
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json) {
+        throw new Error(json?.error || `Flight search failed (HTTP ${res.status}).`);
       }
 
       setOutboundOffers(json.outbound || []);

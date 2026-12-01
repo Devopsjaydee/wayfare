@@ -36,9 +36,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || 'Authentication failed.');
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.token) {
+        throw new Error(json?.error || `Authentication failed (HTTP ${res.status}).`);
       }
 
       onAuthenticated(json.token, json.user);
