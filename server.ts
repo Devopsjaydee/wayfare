@@ -2,7 +2,6 @@ import 'dotenv/config';
 import crypto from 'crypto';
 import express from 'express';
 import path from 'path';
-import { createServer as createViteServer } from 'vite';
 import type { CabinClass, FareTierId } from './shared/types.ts';
 import { findAirportByCode, searchAirports, US_AIRLINES, US_AIRPORTS } from './server/airports.ts';
 import {
@@ -27,9 +26,8 @@ import {
   topUpUserWallet,
 } from './server/gateway.ts';
 
-async function startServer() {
+export async function createApp() {
   const app = express();
-  const PORT = Number(process.env.PORT) || 3000;
 
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
@@ -602,8 +600,16 @@ async function startServer() {
     }
   });
 
+  return app;
+}
+
+async function startServer() {
+  const app = await createApp();
+  const PORT = Number(process.env.PORT) || 3000;
+
   if (process.env.NODE_ENV !== 'production') {
     try {
+      const { createServer: createViteServer } = await import('vite');
       const vite = await createViteServer({
         server: { middlewareMode: true },
         appType: 'spa',
@@ -630,7 +636,9 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start Wayfare server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start Wayfare server:', err);
+    process.exit(1);
+  });
+}

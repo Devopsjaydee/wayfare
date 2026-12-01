@@ -27,7 +27,11 @@ interface DatabaseSchema {
   newsletterSubscribers: NewsletterSubscriberRecord[];
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.WAYFARE_DATA_DIR
+  ? path.resolve(process.env.WAYFARE_DATA_DIR)
+  : process.env.VERCEL
+    ? path.join('/tmp', 'wayfare-data')
+    : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.resolve(DATA_DIR, 'wayfare-db.json');
 
 const SEED_REVIEWS: CustomerReview[] = [
