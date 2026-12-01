@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "NewsletterSubscription": {
+      "title": "NewsletterSubscription",
+      "description": "Email newsletter subscription record synced with Google Sheets and owned by a verified user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the subscriber."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Subscriber email address."
+        },
+        "dealsAlert": {
+          "type": "boolean",
+          "description": "Whether the subscriber opted into flight deal alerts."
+        },
+        "travelUpdates": {
+          "type": "boolean",
+          "description": "Whether the subscriber opted into travel updates."
+        },
+        "googleSheetSynced": {
+          "type": "boolean",
+          "description": "Whether the email row has been appended to the dedicated Google Sheet section."
+        },
+        "googleSheetId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$",
+          "description": "Optional Google Spreadsheet ID where the subscriber email is stored."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of subscription creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "dealsAlert",
+        "travelUpdates",
+        "googleSheetSynced",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator marker document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/newsletter_subscriptions/{subscriptionId}": {
+      "schema": {
+        "$ref": "#/entities/NewsletterSubscription"
+      },
+      "description": "Newsletter subscriptions owned by verified users."
+    },
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Read-only admin role marker records."
+    }
+  }
+}
