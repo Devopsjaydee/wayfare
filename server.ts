@@ -31,7 +31,7 @@ import {
   topUpUserWallet,
 } from './server/gateway.ts';
 
-export async function createApp() {
+export function createApp() {
   const app = express();
 
   app.set('trust proxy', 1);
@@ -723,7 +723,7 @@ export async function createApp() {
 }
 
 async function startServer() {
-  const app = await createApp();
+  const app = createApp();
   const PORT = Number(process.env.PORT) || 3000;
 
   if (process.env.NODE_ENV !== 'production') {

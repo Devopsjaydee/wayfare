@@ -1,8 +1,5 @@
 import { createApp } from '../server.ts';
 
-const appPromise = createApp();
+const app = createApp();
 
-export default async function handler(req: any, res: any) {
-  const app = await appPromise;
-  return app(req, res);
-}
+export default app;
